@@ -2,7 +2,9 @@
 
 A collection of agent skills.
 
-There are no skills here yet.
+## Skills
+
+- [`commit`](skills/commit/SKILL.md): summarizes staged changes, writes the commit message and commits without a Claude signature.
 
 ## Layout
 
