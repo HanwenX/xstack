@@ -1,0 +1,12 @@
+{
+  "name": "xstack",
+  "description": "A collection of agent skills",
+  "owner": { "name": "HanwenX" },
+  "plugins": [
+    {
+      "name": "xstack",
+      "source": "./",
+      "description": "A collection of agent skills"
+    }
+  ]
+}
