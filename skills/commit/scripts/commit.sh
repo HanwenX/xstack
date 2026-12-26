@@ -12,28 +12,26 @@ if [ -z "$COMMIT_MSG" ]; then
     exit 1
 fi
 
-# Commits made with this skill carry no Claude signature. Claude Code asks every session to end
-# commit messages with a Co-Authored-By trailer, and the model can follow that over the skill, so
-# drop Claude's trailers and "Generated with Claude Code" lines here, then any trailing blank lines.
-COMMIT_MSG="$(printf '%s\n' "$COMMIT_MSG" \
-    | grep -v -i -E '^[[:space:]]*(Co-Authored-By:.*(Claude|anthropic\.com)|(🤖[[:space:]]*)?Generated with \[?Claude Code\]?(\(|[[:space:]]*$))' \
-    | sed -e :a -e '/^[[:space:]]*$/{$d;N;ba' -e '}' || true)"
-
-if [ -z "$COMMIT_MSG" ]; then
-    echo "Error: The commit message is empty once the Claude signature is removed"
-    exit 1
-fi
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Verify there are staged changes
-if ! git diff --cached --quiet; then
-    # Execute the commit without signature
-    git commit -m "$COMMIT_MSG"
-
-    # Show result
-    COMMIT_HASH=$(git rev-parse --short HEAD)
-    echo ""
-    echo "Commit successful: $COMMIT_HASH"
-else
+if git diff --cached --quiet; then
     echo "Error: No staged changes to commit"
     exit 1
 fi
+
+# Install the git hook, so that commits made without this skill follow the same rules.
+bash "$SCRIPT_DIR/install-hook.sh"
+
+# Run the hook's checks here as well: it is not installed where the repository has its own hooks.
+MSG_FILE="$(mktemp)"
+trap 'rm -f "$MSG_FILE"' EXIT
+printf '%s\n' "$COMMIT_MSG" > "$MSG_FILE"
+XSTACK_ENFORCE=1 bash "$SCRIPT_DIR/commit-msg" "$MSG_FILE"
+
+git commit -F "$MSG_FILE"
+
+# Show result
+COMMIT_HASH=$(git rev-parse --short HEAD)
+echo ""
+echo "Commit successful: $COMMIT_HASH"

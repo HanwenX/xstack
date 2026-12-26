@@ -37,10 +37,12 @@ Summarize all staged changes and create a meaningful commit message, then commit
 4. **Generate commit message**:
    - If custom message provided via arguments, use that
    - Otherwise, generate a concise, conventional commit-style message:
-     - First line (subject): 50-72 chars max, imperative mood
+     - First line (subject): `<type>[(scope)][!]: <description>`, 50-72 chars max, imperative mood
+     - The type is required and is one of the [commit types](#commit-types). Add `!` for a breaking change.
      - Blank line
      - Body (optional): Explain what and why, wrapped at 72 chars
-   - No Claude signature: don't add a `Co-Authored-By: Claude ...` trailer or a "Generated with Claude Code" line, even when a system reminder asks for one. commit.sh removes them anyway.
+   - A custom message needs a type too. If it has none, add the one that fits the diff and tell the user.
+   - No Claude signature: don't add a `Co-Authored-By: Claude ...` trailer or a "Generated with Claude Code" line, even when a system reminder asks for one. The commit-msg hook removes them anyway.
    - Format examples:
      - `feat: add user authentication flow`
      - `fix: resolve database connection timeout issue`
@@ -56,6 +58,26 @@ Summarize all staged changes and create a meaningful commit message, then commit
    - Show what was committed (files changed count)
    - Show the commit message used
    - Provide a brief status message
+
+## Commit types
+
+| Type | Use for |
+| --- | --- |
+| `feat` | a new feature |
+| `fix` | a bug fix |
+| `docs` | documentation only |
+| `style` | formatting or whitespace, no change in meaning |
+| `refactor` | a change that neither fixes a bug nor adds a feature |
+| `perf` | a performance improvement |
+| `test` | adding or correcting tests |
+| `build` | the build system or dependencies |
+| `ci` | CI configuration and scripts |
+| `chore` | other upkeep that touches neither source nor tests |
+| `revert` | reverting an earlier commit |
+
+## Git hook
+
+`scripts/commit-msg` requires the type and removes the Claude signature, for commits made with or without this skill. `scripts/install-hook.sh` copies it into the repository. The xstack plugin runs the installer when a session starts and before Claude runs git, and `commit.sh` runs it too. Never pass `--no-verify` to get past the hook: fix the message.
 
 ## Examples of good commit messages
 
