@@ -1,0 +1,64 @@
+#!/bin/bash
+# xstack-commit-msg
+# Git commit-msg hook: removes Claude's signature and requires a type prefix on the subject line.
+# install-hook.sh copies this file into a repository, so keep it self-contained. The marker on
+# line 2 is how the installer recognizes its own copy.
+
+set -euo pipefail
+
+MSG_FILE="$1"
+
+# `git config xstack.hooks false` turns the hook off in one repository. commit.sh sets
+# XSTACK_ENFORCE, because the skill keeps its rules either way.
+if [ -z "${XSTACK_ENFORCE:-}" ] && [ "$(git config --type=bool --get xstack.hooks || true)" = "false" ]; then
+    exit 0
+fi
+
+# Drop Claude's Co-Authored-By trailers and "Generated with Claude Code" lines. A human co-author
+# who is called Claude keeps their trailer.
+SIGNATURE='^[[:space:]]*(Co-Authored-By:.*<noreply@anthropic\.com>|Co-Authored-By:[[:space:]]*Claude([[:space:]]+(Code|Opus|Sonnet|Haiku|Fable)[^<]*)?[[:space:]]*$|(🤖[[:space:]]*)?Generated with \[?Claude Code\]?(\(|[[:space:]]*$))'
+
+if grep -q -i -E "$SIGNATURE" "$MSG_FILE"; then
+    CLEANED="$(grep -v -i -E "$SIGNATURE" "$MSG_FILE" || true)"
+    printf '%s\n' "$CLEANED" > "$MSG_FILE"
+fi
+
+# The subject is the first line git will keep: skip comments, and the diff that `git commit -v`
+# puts below the scissors line.
+SUBJECT="$(sed '/^.* -\{8,\} >8 -\{8,\}$/,$d' "$MSG_FILE" | git stripspace --strip-comments | sed -n 1p)"
+
+if [ -z "$SUBJECT" ]; then
+    echo "xstack: the commit message is empty once comments and the Claude signature are removed" >&2
+    exit 1
+fi
+
+# Messages that git writes itself, and the ones an autosquash rebase relies on.
+GENERATED='^(Merge (branch|branches|remote-tracking branch|tag|commit|pull request) |Revert "|Reapply "|fixup! |squash! |amend! )'
+# <type>[(scope)][!]: <description>
+CONVENTIONAL='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()]+\))?!?: [^[:space:]]'
+
+if [[ "$SUBJECT" =~ $GENERATED || "$SUBJECT" =~ $CONVENTIONAL ]]; then
+    exit 0
+fi
+
+cat >&2 <<EOF
+xstack: commit rejected, the subject line needs a type prefix.
+
+  got:      $SUBJECT
+  expected: <type>[(scope)][!]: <description>
+
+  feat      a new feature
+  fix       a bug fix
+  docs      documentation only
+  style     formatting or whitespace, no change in meaning
+  refactor  neither fixes a bug nor adds a feature
+  perf      a performance improvement
+  test      adding or correcting tests
+  build     the build system or dependencies
+  ci        CI configuration and scripts
+  chore     other upkeep that touches neither source nor tests
+  revert    reverts an earlier commit
+
+Rewrite the message and commit again.
+EOF
+exit 1
