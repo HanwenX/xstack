@@ -1,0 +1,21 @@
+{
+  "name": "xstack",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "vscode",
+
+  // This repo is public. Don't add host access here: no Docker socket, no extra host paths
+  // or env files, and no initializeCommand (it runs on the host, not in the container).
+  // VS Code still forwards your ssh-agent and git credentials when it attaches.
+  // No sudo inside either: add packages to the Dockerfile and rebuild.
+  "runArgs": ["--cap-drop=ALL", "--security-opt=no-new-privileges"],
+
+  // Logins live in Docker volumes, outside the repo, and survive rebuilds.
+  "mounts": [
+    "source=xstack-claude-config,target=/home/vscode/.claude,type=volume",
+    "source=xstack-gh-config,target=/home/vscode/.config/gh,type=volume"
+  ],
+  "containerEnv": {
+    // Keeps ~/.claude.json inside the volume too.
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+  }
+}

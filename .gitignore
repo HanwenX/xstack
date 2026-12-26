@@ -1,0 +1,3 @@
+.env*
+# Personal dev container config, never committed.
+.devcontainer/local/
